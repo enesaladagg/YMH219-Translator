@@ -40,7 +40,7 @@ public sealed class CeviriServisi(HttpClient istemci) : ICeviriServisi
             var parca = parcalar[i];
             if (parca.Metin.Length > 0)
             {
-                var sonuc = await ParcaCevirAsync(parca.Metin, kaynak, hedefKod, iptal);
+                var sonuc = await SatirlariKoruyarakCevirAsync(parca.Metin, kaynak, hedefKod, iptal);
                 cikti.Append(sonuc.Metin);
                 eslesmeToplami += sonuc.Eslesme;
                 cevrilen++;
@@ -53,7 +53,28 @@ public sealed class CeviriServisi(HttpClient istemci) : ICeviriServisi
             ilerleme?.Report((i + 1d) / parcalar.Count);
         }
 
-        return new CeviriSonucu(cikti.ToString(), kaynak, hedefKod, eslesmeToplami / Math.Max(1, cevrilen), alternatifler);
+        return new CeviriSonucu(cikti.ToString().ReplaceLineEndings(), kaynak, hedefKod, eslesmeToplami / Math.Max(1, cevrilen), alternatifler);
+    }
+
+    /// <summary>
+    /// Servis çok satırlı parçada satırları genelde korur. Korumazsa satırlar tek tek
+    /// çevrilir; böylece kullanıcının paragraf düzeni bozulmaz.
+    /// </summary>
+    private async Task<CeviriSonucu> SatirlariKoruyarakCevirAsync(string metin, string kaynak, string hedef, CancellationToken iptal)
+    {
+        var toplu = await ParcaCevirAsync(metin, kaynak, hedef, iptal);
+        var satirlar = metin.Split('\n');
+        if (satirlar.Length == toplu.Metin.Split('\n').Length) return toplu;
+
+        var cevrilen = new List<string>(satirlar.Length);
+        foreach (var satir in satirlar)
+        {
+            cevrilen.Add(string.IsNullOrWhiteSpace(satir)
+                ? ""
+                : (await ParcaCevirAsync(satir.Trim(), toplu.KaynakKod, hedef, iptal)).Metin);
+        }
+
+        return toplu with { Metin = string.Join('\n', cevrilen) };
     }
 
     private async Task<CeviriSonucu> ParcaCevirAsync(string metin, string kaynak, string hedef, CancellationToken iptal)
@@ -85,7 +106,7 @@ public sealed class CeviriServisi(HttpClient istemci) : ICeviriServisi
         {
             var ayrinti = kok.TryGetProperty("responseDetails", out var a) ? a.ToString() : "";
             if (ayrinti.Contains("DISTINCT LANGUAGES", StringComparison.OrdinalIgnoreCase))
-                throw new CeviriHatasi(HataTuru.Girdi, "Metin zaten hedef dilde görünüyor. Başka bir hedef dil seçin.");
+                throw new CeviriHatasi(HataTuru.AyniDil, "Metin zaten hedef dilde görünüyor. Başka bir hedef dil seçin.");
             if (durum == 429)
                 throw new CeviriHatasi(HataTuru.Kota, "Günlük ücretsiz çeviri kotası doldu. Yarın tekrar deneyin.");
             throw new CeviriHatasi(HataTuru.Servis, $"Çeviri yapılamadı: {(ayrinti.Length > 0 ? ayrinti : "servis hatası")}");
@@ -94,13 +115,23 @@ public sealed class CeviriServisi(HttpClient istemci) : ICeviriServisi
         if (string.IsNullOrWhiteSpace(ceviri))
             throw new CeviriHatasi(HataTuru.Servis, "Servis bu metin için bir çeviri döndürmedi.");
 
-        var algilanan = veri.TryGetProperty("detectedLanguage", out var al) && al.ValueKind == JsonValueKind.String
+        var algilanan = kaynak == DilKatalogu.Otomatik
+            && veri.TryGetProperty("detectedLanguage", out var al) && al.ValueKind == JsonValueKind.String
             ? al.GetString()!
             : kaynak;
         var eslesme = veri.TryGetProperty("match", out var m) && m.ValueKind == JsonValueKind.Number ? m.GetDouble() : 0;
-        ceviri = WebUtility.HtmlDecode(ceviri);
+        ceviri = FazlaTirnagiSil(WebUtility.HtmlDecode(ceviri), metin);
 
         return new CeviriSonucu(ceviri, algilanan, hedef, Math.Clamp(eslesme, 0, 1), Alternatifler(kok, metin, ceviri));
+    }
+
+    /// <summary>Çeviri belleği bazen metinde olmayan tırnaklarla cevap verir.</summary>
+    private static string FazlaTirnagiSil(string ceviri, string metin)
+    {
+        var sade = ceviri.Trim();
+        var sarili = sade.Length > 1 && sade[0] is '"' or '“' && sade[^1] is '"' or '”'
+            && sade.AsSpan(1, sade.Length - 2).IndexOfAny("\"“”") < 0;
+        return sarili && metin.IndexOfAny(['"', '“', '”']) < 0 ? sade[1..^1] : ceviri;
     }
 
     /// <summary>Servisin çeviri belleğinde aynı ifadeye verilmiş diğer karşılıklar.</summary>

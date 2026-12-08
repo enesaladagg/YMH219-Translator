@@ -3,6 +3,7 @@ namespace Translator.Services;
 public enum HataTuru
 {
     Girdi,
+    AyniDil,
     Baglanti,
     ZamanAsimi,
     Kota,

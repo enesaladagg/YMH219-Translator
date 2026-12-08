@@ -41,6 +41,26 @@ internal static class ServisTestleri
             Esit(3, sunucu.IstekSayisi);
         });
 
+        await Test("Çeviri: kısa satırlar tek istekte gider, satır korunmazsa tek tek çevrilir", async () =>
+        {
+            var koruyan = SahteSunucu.Sabit(SahteSunucu.Ceviri("bir\niki\nüç"));
+            var sonuc = await Servis(koruyan).CevirAsync("one\ntwo\nthree", "en", "tr");
+            Esit(1, koruyan.IstekSayisi);
+            Esit(3, sonuc.Metin.Split(Environment.NewLine).Length);
+
+            var bozan = SahteSunucu.Sabit(SahteSunucu.Ceviri("tek satır"));
+            sonuc = await Servis(bozan).CevirAsync("one\ntwo\nthree", "en", "tr");
+            Esit(4, bozan.IstekSayisi);
+            Esit(3, sonuc.Metin.Split(Environment.NewLine).Length);
+        });
+
+        await Test("Çeviri: servisin eklediği fazladan tırnaklar silinir", async () =>
+        {
+            var servis = Servis(SahteSunucu.Sabit(SahteSunucu.Ceviri("“Merhaba”")));
+            Esit("Merhaba", (await servis.CevirAsync("Hello", "en", "tr")).Metin);
+            Esit("“Merhaba”", (await servis.CevirAsync("“Hello”", "en", "tr")).Metin);
+        });
+
         await Test("Girdi hataları istek göndermeden yakalanır", async () =>
         {
             var sunucu = SahteSunucu.Sabit(SahteSunucu.Ceviri("x"));
@@ -60,7 +80,7 @@ internal static class ServisTestleri
             await Hata(HataTuru.Kota, () => Cevir(SahteSunucu.Sabit("", HttpStatusCode.TooManyRequests)));
             await Hata(HataTuru.Kota, () => Cevir(SahteSunucu.Sabit(
                 """{"responseData":{"translatedText":"x"},"quotaFinished":true,"responseStatus":200}""")));
-            await Hata(HataTuru.Girdi, () => Cevir(SahteSunucu.Sabit(
+            await Hata(HataTuru.AyniDil, () => Cevir(SahteSunucu.Sabit(
                 """{"responseData":{"translatedText":"x"},"responseDetails":"PLEASE SELECT TWO DISTINCT LANGUAGES","responseStatus":"403"}""")));
         });
 
