@@ -12,8 +12,8 @@ namespace Translator.UI.Pages;
 internal sealed class CeviriSayfasi : Sayfa
 {
     private readonly ToolTip _ipuclari = new();
-    private readonly Secici _kaynakDil = new() { Anchor = AnchorStyles.Right, AccessibleName = "Kaynak dil" };
-    private readonly Secici _hedefDil = new() { Anchor = AnchorStyles.Left, AccessibleName = "Hedef dil" };
+    private readonly Secici _kaynakDil = new() { Anchor = AnchorStyles.Right, MinimumSize = new Size(190, 0), AccessibleName = "Kaynak dil" };
+    private readonly Secici _hedefDil = new() { Anchor = AnchorStyles.Left, MinimumSize = new Size(190, 0), AccessibleName = "Hedef dil" };
     private readonly MetinKutusu _giris = new()
     {
         Multiline = true,
@@ -240,6 +240,7 @@ internal sealed class CeviriSayfasi : Sayfa
     {
         _otomatik.Checked = Servisler.Ayar.Ayarlar.OtomatikCeviri;
         _giris.Focus();
+        _giris.Select(_giris.TextLength, 0);
     }
 
     /// <summary>
@@ -447,6 +448,8 @@ internal sealed class CeviriSayfasi : Sayfa
         _eslesme.Text = "Geçmişten";
         Durum("", Tema.Soluk);
     }
+
+    internal string CiktiMetni => _cikti.Text;
 
     /// <summary>Giriş kutusunu dışarıdan doldurur (ekran görüntüsü ve denemeler için).</summary>
     internal void GirisMetni(string metin) => _giris.Text = metin;

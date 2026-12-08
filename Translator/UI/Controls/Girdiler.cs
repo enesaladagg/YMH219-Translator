@@ -1,11 +1,18 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 
 namespace Translator.UI.Controls;
 
-/// <summary>Kenarlıksız, bulunduğu kartın rengini alan metin kutusu.</summary>
+/// <summary>
+/// Kenarlıksız, bulunduğu kartın rengini alan metin kutusu.
+/// Kaydırma çubuğu yalnızca metin sığmadığında görünür.
+/// </summary>
 [DesignerCategory("Code")]
 internal sealed class MetinKutusu : TextBox, ITemali
 {
+    [DllImport("user32.dll")]
+    private static extern bool ShowScrollBar(IntPtr pencere, int cubuk, bool goster);
+
     public MetinKutusu()
     {
         BorderStyle = BorderStyle.None;
@@ -24,6 +31,31 @@ internal sealed class MetinKutusu : TextBox, ITemali
     {
         base.OnHandleCreated(e);
         TemaUygula();
+        KaydirmaCubugu();
+    }
+
+    protected override void OnTextChanged(EventArgs e)
+    {
+        base.OnTextChanged(e);
+        KaydirmaCubugu();
+    }
+
+    protected override void OnClientSizeChanged(EventArgs e)
+    {
+        base.OnClientSizeChanged(e);
+        KaydirmaCubugu();
+    }
+
+    private bool _olculuyor;
+
+    private void KaydirmaCubugu()
+    {
+        // Çubuğu gizlemek alanı değiştirip bu metodu yeniden tetikleyebilir.
+        if (_olculuyor || !Multiline || !IsHandleCreated) return;
+        _olculuyor = true;
+        var satir = GetLineFromCharIndex(TextLength) + 1;
+        ShowScrollBar(Handle, 1, satir * Font.Height > ClientSize.Height);
+        _olculuyor = false;
     }
 }
 

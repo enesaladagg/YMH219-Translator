@@ -27,6 +27,7 @@ internal sealed class SozlukSayfasi : Sayfa
         AccessibleName = "Sözlük sonucu",
     };
     private readonly Iskelet _iskelet = new();
+    private readonly Label _ok = new() { Text = "→", AutoSize = true, Font = Tema.Kalin };
 
     private CancellationTokenSource? _iptal;
     private string _arananKelime = "";
@@ -51,20 +52,19 @@ internal sealed class SozlukSayfasi : Sayfa
         var dinle = SimgeButonu(Simgeler.Ses, "Kelimeyi dinle", _ipuclari, () => Seslendir(_kelime.Text, SeciliKod(_kelimeDili)));
         dinle.Size = new Size(38, 38);
 
-        var ok = new Label { Text = "→", AutoSize = true, Font = Tema.Kalin };
 
         var arama = Izgara(6, 1);
         arama.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         for (var i = 0; i < 5; i++) arama.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         arama.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        dinle.Anchor = _kelimeDili.Anchor = ok.Anchor = _anlamDili.Anchor = _ara.Anchor = AnchorStyles.Top;
+        dinle.Anchor = _kelimeDili.Anchor = _ok.Anchor = _anlamDili.Anchor = _ara.Anchor = AnchorStyles.Top;
         _kelimeDili.Margin = _anlamDili.Margin = new Padding(3, 4, 3, 3);
-        ok.Margin = new Padding(3, 10, 3, 3);
+        _ok.Margin = new Padding(3, 10, 3, 3);
         _ara.Margin = new Padding(10, 0, 0, 0);
         arama.Controls.Add(kelimeKarti, 0, 0);
         arama.Controls.Add(dinle, 1, 0);
         arama.Controls.Add(_kelimeDili, 2, 0);
-        arama.Controls.Add(ok, 3, 0);
+        arama.Controls.Add(_ok, 3, 0);
         arama.Controls.Add(_anlamDili, 4, 0);
         arama.Controls.Add(_ara, 5, 0);
 
@@ -243,6 +243,7 @@ internal sealed class SozlukSayfasi : Sayfa
     {
         base.TemaUygula();
         foreach (Control c in Controls) c.BackColor = Tema.Zemin;
+        _ok.ForeColor = Tema.Soluk;
         if (!_sonucKutusu.IsHandleCreated) return;
         // Kart rengi bu metottan sonra güncellendiği için bir tur beklenir.
         _sonucKutusu.BeginInvoke(() =>
