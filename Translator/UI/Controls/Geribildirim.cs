@@ -75,7 +75,7 @@ public enum BildirimTuru
     Hata,
 }
 
-/// <summary>Sağ alt köşede kayarak açılan ve kendiliğinden kapanan kısa bildirim.</summary>
+/// <summary>Sağ altta, Çevir butonunu kapatmayacak yükseklikte açılan kısa bildirim.</summary>
 [DesignerCategory("Code")]
 internal sealed class Bildirim : Control
 {
@@ -93,7 +93,7 @@ internal sealed class Bildirim : Control
             if (Parent is not { } ust) return;
             _kare++;
             var kapaniyor = _kare > 170;
-            var hedef = kapaniyor ? ust.ClientSize.Height + 2 : ust.ClientSize.Height - Height - Tema.Px(this, 18);
+            var hedef = kapaniyor ? ust.ClientSize.Height + 2 : ust.ClientSize.Height - Height - Tema.Px(this, 76);
             var fark = hedef - Top;
             if (fark != 0) Top += Math.Sign(fark) * Math.Max(1, Math.Abs(fark) / 5);
             else if (kapaniyor)

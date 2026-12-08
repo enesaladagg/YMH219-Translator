@@ -41,6 +41,7 @@ internal sealed class CeviriSayfasi : Sayfa
     private readonly Anahtar _otomatik = new() { Text = "Yazarken çevir", Size = new Size(160, 40) };
     private readonly Buton _favori;
     private readonly System.Windows.Forms.Timer _gecikme = new() { Interval = 900 };
+    private readonly System.Windows.Forms.Timer _kayitGecikmesi = new() { Interval = 2500 };
     private readonly Animator _belirme;
 
     private CancellationTokenSource? _iptal;
@@ -125,7 +126,7 @@ internal sealed class CeviriSayfasi : Sayfa
         var ciktiAraclari = Sira(DockStyle.Fill);
         ciktiAraclari.Controls.AddRange(
         [
-            SimgeButonu(Simgeler.Ses, "Çeviriyi dinle", _ipuclari, () => Seslendir(_sonuc?.Metin ?? "", HedefKod)),
+            SimgeButonu(Simgeler.Ses, "Çeviriyi dinle", _ipuclari, () => Seslendir(_sonuc?.Metin ?? "", _sonuc?.HedefKod ?? HedefKod)),
             SimgeButonu(Simgeler.Kopyala, "Çeviriyi kopyala (Ctrl+Shift+C)", _ipuclari, CiktiyiKopyala),
             _favori,
         ]);
@@ -201,13 +202,17 @@ internal sealed class CeviriSayfasi : Sayfa
         _iptalButonu.Click += (_, _) => _iptal?.Cancel();
         _gecikme.Tick += async (_, _) => await CevirAsync(gecmiseEkle: false);
 
+        _kayitGecikmesi.Tick += (_, _) => BekleyenKaydiEkle();
+
         _giris.TextChanged += (_, _) =>
         {
             SayaciGuncelle();
-            OtomatikPlanla();
+            _kayitGecikmesi.Stop();
+            if (_giris.TextLength == 0) SonucuTemizle();
+            else OtomatikPlanla();
         };
-        _kaynakDil.SelectionChangeCommitted += (_, _) => OtomatikPlanla();
-        _hedefDil.SelectionChangeCommitted += (_, _) => OtomatikPlanla();
+        _kaynakDil.SelectionChangeCommitted += async (_, _) => await DilSecildiAsync();
+        _hedefDil.SelectionChangeCommitted += async (_, _) => await DilSecildiAsync();
         _otomatik.CheckedChanged += (_, _) =>
         {
             Servisler.Ayar.Ayarlar.OtomatikCeviri = _otomatik.Checked;
@@ -216,6 +221,16 @@ internal sealed class CeviriSayfasi : Sayfa
         _kaynakDil.SelectedIndexChanged += (_, _) => Servisler.Ayar.Ayarlar.KaynakDil = KaynakKod;
         _hedefDil.SelectedIndexChanged += (_, _) => Servisler.Ayar.Ayarlar.HedefDil = HedefKod;
         Servisler.Gecmis.Degisti += (_, _) => FavoriSimgesi();
+    }
+
+    /// <summary>Ekranda bir çeviri veya hata varken dil değişirse yeni dille hemen yeniden çevirir.</summary>
+    private Task DilSecildiAsync()
+    {
+        if (_sonuc is not null || _hataGosteriliyor || _iptal is not null)
+            return CevirAsync(gecmiseEkle: !_otomatik.Checked);
+
+        OtomatikPlanla();
+        return Task.CompletedTask;
     }
 
     /// <summary>Yazma durduktan kısa süre sonra çevirir; her tuşta istek göndermez.</summary>
@@ -250,6 +265,7 @@ internal sealed class CeviriSayfasi : Sayfa
     internal async Task CevirAsync(bool gecmiseEkle)
     {
         _gecikme.Stop();
+        _kayitGecikmesi.Stop();
         var metin = _giris.Text;
         if (string.IsNullOrWhiteSpace(metin))
         {
@@ -268,15 +284,34 @@ internal sealed class CeviriSayfasi : Sayfa
 
         try
         {
-            var sonuc = await Servisler.Ceviri.CevirAsync(metin, KaynakKod, HedefKod, ilerleme, iptal.Token);
+            var kaynak = KaynakKod;
+            var hedef = HedefKod;
+            var yonCevrildi = false;
+            CeviriSonucu sonuc;
+            try
+            {
+                sonuc = await Servisler.Ceviri.CevirAsync(metin, kaynak, hedef, ilerleme, iptal.Token);
+            }
+            catch (CeviriHatasi ex) when (ex.Tur == HataTuru.AyniDil && kaynak == DilKatalogu.Otomatik && _iptal == iptal)
+            {
+                // Metin zaten hedef dilde (ör. Türkçe yazıp hedefi Türkçe bırakmak): yönü ters çevir.
+                var yeniHedef = hedef == "tr" ? "en" : "tr";
+                sonuc = await Servisler.Ceviri.CevirAsync(metin, hedef, yeniHedef, ilerleme, iptal.Token);
+                yonCevrildi = true;
+            }
+
             if (_iptal != iptal) return;
 
+            if (yonCevrildi) Sec(_hedefDil, sonuc.HedefKod, 0);
             SonucuGoster(metin, sonuc);
             if (gecmiseEkle) Servisler.Gecmis.Ekle(metin, sonuc);
+            else _kayitGecikmesi.Start();
             Pencere.BaglantiDurumu(true);
 
-            var algilanan = KaynakKod == DilKatalogu.Otomatik ? $"Algılanan dil: {DilKatalogu.Ad(sonuc.KaynakKod)} · " : "";
-            Durum($"{algilanan}{sure.Elapsed.TotalSeconds:0.0} sn", Tema.Basari);
+            var bilgi = yonCevrildi
+                ? $"Metin zaten {DilKatalogu.Ad(sonuc.KaynakKod)}, hedef {DilKatalogu.Ad(sonuc.HedefKod)} yapıldı · "
+                : kaynak == DilKatalogu.Otomatik ? $"Algılanan dil: {DilKatalogu.Ad(sonuc.KaynakKod)} · " : "";
+            Durum($"{bilgi}{sure.Elapsed.TotalSeconds:0.0} sn", Tema.Basari);
         }
         catch (OperationCanceledException)
         {
@@ -359,6 +394,7 @@ internal sealed class CeviriSayfasi : Sayfa
 
     internal void DilleriDegistir()
     {
+        _kayitGecikmesi.Stop();
         var eskiHedef = HedefKod;
         var yeniHedef = KaynakKod != DilKatalogu.Otomatik ? KaynakKod
             : _sonuc?.KaynakKod ?? (eskiHedef == "tr" ? "en" : "tr");
@@ -368,6 +404,8 @@ internal sealed class CeviriSayfasi : Sayfa
         _iptal?.Cancel();
         Sec(_kaynakDil, eskiHedef, 0);
         Sec(_hedefDil, yeniHedef, 0);
+
+        Durum("", Tema.Soluk);
 
         // Çeviri yeni girdi olur; eski girdi çıktıda görünür.
         if (onceki is not null)
@@ -384,7 +422,7 @@ internal sealed class CeviriSayfasi : Sayfa
         try
         {
             if (!Clipboard.ContainsText()) return;
-            var metin = Clipboard.GetText();
+            var metin = Clipboard.GetText().ReplaceLineEndings();
             if (metin.Length > CeviriServisi.AzamiKarakter)
             {
                 metin = metin[..CeviriServisi.AzamiKarakter];
@@ -402,14 +440,36 @@ internal sealed class CeviriSayfasi : Sayfa
 
     private void Sifirla()
     {
-        _iptal?.Cancel();
         _giris.Clear();
+        SonucuTemizle();
+        _giris.Focus();
+    }
+
+    /// <summary>Giriş boşaldığında eski çeviri ekranda kalmaz.</summary>
+    private void SonucuTemizle()
+    {
+        _iptal?.Cancel();
+        _gecikme.Stop();
+        _kayitGecikmesi.Stop();
         _cikti.Clear();
         _sonuc = null;
         _hataGosteriliyor = false;
         _eslesme.Text = _alternatif.Text = _durum.Text = "";
         FavoriSimgesi();
-        _giris.Focus();
+    }
+
+    /// <summary>"Yazarken çevir" sonucu, kullanıcı yazmayı bitirince geçmişe eklenir.</summary>
+    private void BekleyenKaydiEkle()
+    {
+        if (!_kayitGecikmesi.Enabled) return;
+        _kayitGecikmesi.Stop();
+        if (_sonuc is not null && _giris.Text == _sonKaynak) Servisler.Gecmis.Ekle(_sonKaynak, _sonuc);
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (!Visible) BekleyenKaydiEkle();
     }
 
     internal void CiktiyiKopyala() => Kopyala(_sonuc?.Metin ?? "");
@@ -472,6 +532,7 @@ internal sealed class CeviriSayfasi : Sayfa
         {
             _iptal?.Cancel();
             _gecikme.Dispose();
+            _kayitGecikmesi.Dispose();
             _ipuclari.Dispose();
         }
 

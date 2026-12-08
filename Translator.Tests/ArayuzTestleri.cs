@@ -10,10 +10,13 @@ internal static class ArayuzTestleri
     public static void Calistir(string klasor)
     {
         var cevrimdisi = false;
-        var sunucu = new SahteSunucu(async (_, iptal) =>
+        var ayniDil = false;
+        var sunucu = new SahteSunucu(async (adres, iptal) =>
         {
             await Task.Delay(500, iptal);
             if (cevrimdisi) throw new HttpRequestException("ağ yok");
+            if (ayniDil && adres.Query.Contains("Autodetect"))
+                return SahteSunucu.Json("""{"responseData":{"translatedText":"x"},"responseDetails":"PLEASE SELECT TWO DISTINCT LANGUAGES","responseStatus":"403"}""");
             return SahteSunucu.Json(SahteSunucu.Ceviri("Merhaba dünya", "en"));
         });
         using var istemci = new HttpClient(sunucu);
@@ -70,6 +73,24 @@ internal static class ArayuzTestleri
                 form.Goster(0);
                 form.Ceviri.DilleriDegistir();
                 await Task.Delay(200);
+            });
+
+            await Test("Arayüz: hedef dilde yazılan metinde yön ters çevrilir", async () =>
+            {
+                ayniDil = true;
+                form.Ceviri.Yukle(new Models.GecmisKaydi { KaynakKod = DilKatalogu.Otomatik, HedefKod = "tr" });
+                form.Ceviri.GirisMetni("Merhaba");
+                await form.Ceviri.CevirAsync(gecmiseEkle: true);
+                Esit("Merhaba dünya", form.Ceviri.CiktiMetni);
+                Esit("en", gecmis.Kayitlar[0].HedefKod);
+                Esit("tr", gecmis.Kayitlar[0].KaynakKod);
+            });
+
+            await Test("Arayüz: metin silinince eski çeviri de silinir", () =>
+            {
+                form.Ceviri.GirisMetni("");
+                Esit("", form.Ceviri.CiktiMetni);
+                return Task.CompletedTask;
             });
 
             form.Close();

@@ -48,6 +48,32 @@ internal sealed class MetinKutusu : TextBox, ITemali
 
     private bool _olculuyor;
 
+    /// <summary>
+    /// Yalnızca LF ile ayrılmış metin (web sayfaları, bazı editörler) kutuda tek satıra
+    /// yapışmasın diye yapıştırırken satır sonları Windows biçimine çevrilir.
+    /// </summary>
+    protected override void WndProc(ref Message m)
+    {
+        const int WmPaste = 0x0302;
+        if (m.Msg == WmPaste && Multiline && !ReadOnly)
+        {
+            try
+            {
+                if (Clipboard.ContainsText())
+                {
+                    Paste(Clipboard.GetText().ReplaceLineEndings());
+                    return;
+                }
+            }
+            catch (ExternalException)
+            {
+                // Pano meşgul: Windows'un kendi yapıştırmasına bırak.
+            }
+        }
+
+        base.WndProc(ref m);
+    }
+
     private void KaydirmaCubugu()
     {
         // Çubuğu gizlemek alanı değiştirip bu metodu yeniden tetikleyebilir.

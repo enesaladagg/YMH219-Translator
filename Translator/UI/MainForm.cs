@@ -65,11 +65,7 @@ internal sealed class MainForm : Form, IAnaPencere
         gecmis.KayitAcildi += KayitAc;
         favoriler.KayitAcildi += KayitAc;
         ayarlar.TemaDegisti += (_, koyu) => TemaDegistir(koyu);
-        _serit.TekrarDene += async (_, _) =>
-        {
-            Goster(0);
-            await Ceviri.CevirAsync(gecmiseEkle: true);
-        };
+        _serit.TekrarDene += (_, _) => TekrarDene();
         servisler.Gecmis.KayitBasarisiz += (_, _) => Bildir("Geçmiş dosyaya yazılamadı.", BildirimTuru.Hata);
 
         NetworkChange.NetworkAvailabilityChanged += AgDegisti;
@@ -82,6 +78,13 @@ internal sealed class MainForm : Form, IAnaPencere
     internal SozlukSayfasi Sozluk { get; }
 
     internal void Goster(int sira) => _kenar.Secili = sira;
+
+    /// <summary>Sözlükteyken sözlük aramasını, diğer sayfalarda çeviriyi yeniden dener.</summary>
+    private void TekrarDene()
+    {
+        if (_sayfalar[_kenar.Secili] != Sozluk) Goster(0);
+        _sayfalar[_kenar.Secili].Calistir();
+    }
 
     private void SayfaDegistir(int sira)
     {

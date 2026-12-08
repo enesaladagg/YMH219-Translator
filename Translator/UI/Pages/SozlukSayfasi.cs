@@ -168,6 +168,13 @@ internal sealed class SozlukSayfasi : Sayfa
         {
             if (_iptal == iptal)
             {
+                // Servis tanımadığı kelimeyi aynen geri gönderir; bunu karşılık gibi gösterme.
+                if (kaynak == "en" && _girdi is null
+                    && string.Equals(_karsilik?.Metin, kelime, StringComparison.OrdinalIgnoreCase))
+                {
+                    _karsilik = null;
+                }
+
                 _iptal = null;
                 _iskelet.Gizle();
                 _ara.Enabled = true;
