@@ -9,13 +9,13 @@ Bir çeviri web servisine bağlanan, çok dilli **sözlük ve çeviri** uygulama
 
 ## Özellikler
 
-- 17 dil ve kaynak dili otomatik algılama
+- 17 dil ve kaynak dili otomatik algılama; metin zaten hedef dildeyse yön kendiliğinden ters çevrilir
 - Asenkron çeviri, **iptal** desteği, bekleme animasyonu ve uzun metinde ilerleme çizgisi
 - 5.000 karaktere kadar metin: 500 karakterlik parçalara cümle sınırından bölünür, paragraf düzeni korunur
 - **Sözlük:** kelimenin seçilen dildeki karşılıkları; İngilizce kelimelerde okunuş, tür, tanım, örnek ve eş anlamlılar
 - Çeviri **geçmişi** ve **favoriler**: arama, silme, dosyaya (JSON) otomatik kayıt, CSV dışa aktarma
 - **Sesli okuma** (Windows'ta kurulu seslerle)
-- İsteğe bağlı "yazarken çevir", aynı istek için önbellek
+- İsteğe bağlı "yazarken çevir" (sonuç geçmişe de eklenir), aynı istek için önbellek
 - Açık / koyu tema, klavye kısayolları, animasyonlu özel kontroller
 - Anlaşılır Türkçe hata mesajları: bağlantı yok, zaman aşımı, kota, servis ve girdi hataları
 
