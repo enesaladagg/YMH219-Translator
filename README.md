@@ -17,6 +17,7 @@ Bir çeviri web servisine bağlanan, çok dilli **sözlük ve çeviri** uygulama
 - **Sesli okuma** (Windows'ta kurulu seslerle)
 - İsteğe bağlı "yazarken çevir" (sonuç geçmişe de eklenir), aynı istek için önbellek
 - Açık / koyu tema, klavye kısayolları, animasyonlu özel kontroller
+- Pencere boyutu ve konumu hatırlanır; karakter sınırına yaklaşınca sayaç uyarır
 - Anlaşılır Türkçe hata mesajları: bağlantı yok, zaman aşımı, kota, servis ve girdi hataları
 
 ## Ekran Görüntüleri
@@ -92,6 +93,14 @@ Translator.Tests/   Ek paket gerektirmeyen testler
 | Decorator deseni | `OnbellekliCeviriServisi` başka bir servisi sarar |
 | Olaylar (event) | `GecmisDeposu.Degisti` ile listeler kendini yeniler |
 | Bağımlılığın dışarıdan verilmesi | `Program.cs` servisleri kurar; testler sahte sunucu verir |
+
+## Sürüm Notları
+
+| Sürüm | Değişiklik |
+|---|---|
+| 1.1.0 | Pencere konumu hatırlanıyor, karakter sınırı uyarısı, hakkında bölümü, ek testler |
+| 1.0.1 | Kullanıcı denemesinde bulunan hatalar: hedef dilde yazılan metin, eski sonucun kalması, dil değişiminde yeniden çeviri, satır koruma |
+| 1.0.0 | Çeviri, sözlük, geçmiş, favoriler, seslendirme, açık/koyu tema |
 
 ## Bilinen Sınırlamalar / Geliştirme Notları
 
