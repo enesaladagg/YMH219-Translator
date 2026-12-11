@@ -144,6 +144,24 @@ internal sealed class MainForm : Form, IAnaPencere
         }
     }
 
+    /// <summary>Kayıtlı konum ekranlardan birinin içindeyse oraya açılır; ekran çıkarıldıysa ortaya.</summary>
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        var ayar = _servisler.Ayar.Ayarlar;
+        if (ayar.Pencere is [var x, var y, var en, var boy])
+        {
+            var alan = new Rectangle(x, y, Math.Max(en, MinimumSize.Width), Math.Max(boy, MinimumSize.Height));
+            if (Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(alan)))
+            {
+                StartPosition = FormStartPosition.Manual;
+                Bounds = alan;
+            }
+        }
+
+        if (ayar.TamEkran) WindowState = FormWindowState.Maximized;
+    }
+
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
@@ -156,6 +174,9 @@ internal sealed class MainForm : Form, IAnaPencere
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         NetworkChange.NetworkAvailabilityChanged -= AgDegisti;
+        var sinir = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        _servisler.Ayar.Ayarlar.Pencere = [sinir.X, sinir.Y, sinir.Width, sinir.Height];
+        _servisler.Ayar.Ayarlar.TamEkran = WindowState == FormWindowState.Maximized;
         _servisler.Ayar.Kaydet();
         _servisler.Seslendirme.Dispose();
         base.OnFormClosed(e);
