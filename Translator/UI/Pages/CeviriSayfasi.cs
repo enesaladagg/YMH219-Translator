@@ -386,7 +386,14 @@ internal sealed class CeviriSayfasi : Sayfa
         _durum.ForeColor = renk;
     }
 
-    private void SayaciGuncelle() => _sayac.Text = $"{_giris.TextLength} / {CeviriServisi.AzamiKarakter}";
+    /// <summary>Sınıra yaklaşınca sayaç sarıya, sınırda kırmızıya döner.</summary>
+    private void SayaciGuncelle()
+    {
+        var oran = (double)_giris.TextLength / CeviriServisi.AzamiKarakter;
+        _sayac.Text = $"{_giris.TextLength} / {CeviriServisi.AzamiKarakter}";
+        _sayac.ForeColor = oran >= 1 ? Tema.Tehlike : oran >= 0.9 ? Tema.Altin : Tema.Soluk;
+        _ipuclari.SetToolTip(_sayac, oran >= 1 ? "Karakter sınırına ulaşıldı; fazlası yazılamaz." : "");
+    }
 
     private string OkumaDili() =>
         KaynakKod != DilKatalogu.Otomatik ? KaynakKod
@@ -517,7 +524,8 @@ internal sealed class CeviriSayfasi : Sayfa
     public override void TemaUygula()
     {
         base.TemaUygula();
-        _sayac.ForeColor = _eslesme.ForeColor = _alternatif.ForeColor = _durum.ForeColor = Tema.Soluk;
+        _eslesme.ForeColor = _alternatif.ForeColor = _durum.ForeColor = Tema.Soluk;
+        SayaciGuncelle();
         // Çıktı kutusunun rengi, kart rengi güncellendikten sonra ayarlanır.
         if (IsHandleCreated) BeginInvoke(() =>
         {
