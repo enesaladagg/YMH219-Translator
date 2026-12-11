@@ -26,6 +26,36 @@ internal static class ServisTestleri
             return Task.CompletedTask;
         });
 
+        await Test("Metin bölücü: önce satır sonundan, sonra cümle sonundan bölünür", () =>
+        {
+            var parcalar = MetinBolucu.Bol("Kısa satır.\nİkinci satır burada. Üçüncü cümle.", 30);
+            Esit("Kısa satır.", parcalar[0].Metin);
+            Esit("\n", parcalar[0].Ayrac);
+            Esit("İkinci satır burada.", parcalar[1].Metin);
+            return Task.CompletedTask;
+        });
+
+        await Test("Metin bölücü: Windows satır sonu ve emoji bozulmaz", () =>
+        {
+            var parcalar = MetinBolucu.Bol("a\r\nb", 500);
+            Esit("a\nb", parcalar[0].Metin);
+
+            var emoji = new string('x', 9) + "😀" + new string('y', 9);
+            parcalar = MetinBolucu.Bol(emoji, 10);
+            Dogru(parcalar.All(p => !p.Metin.EndsWith('\uD83D')), "emoji ortadan bölündü");
+            Esit(emoji, string.Concat(parcalar.Select(p => p.Metin + p.Ayrac)));
+            return Task.CompletedTask;
+        });
+
+        await Test("Dil kataloğu: bölge kodları ve bilinmeyen kodlar", () =>
+        {
+            Esit("İngilizce", DilKatalogu.Ad("en-GB"));
+            Esit("Türkçe", DilKatalogu.Ad("TR"));
+            Esit("XX", DilKatalogu.Ad("xx"));
+            Dogru(DilKatalogu.AyniDil("zh-CN", "zh"), "zh-CN ile zh aynı dil sayılmadı");
+            return Task.CompletedTask;
+        });
+
         await Test("Çeviri: JSON çözülür, algılanan dil ve HTML karakterleri okunur", async () =>
         {
             var sonuc = await Servis(SahteSunucu.Sabit(SahteSunucu.Ceviri("Ali&#39;nin evi", "en")))
